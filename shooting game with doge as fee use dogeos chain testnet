@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+contract DogeShooter {
+
+    address public owner;
+
+    uint256 public entryFee = 0.01 ether;
+
+    mapping(address => uint256) public bestScore;
+    mapping(address => uint256) public gamesPlayed;
+
+    address public lastWinner;
+    uint256 public highestScore;
+
+    event GameStarted(address player, uint256 fee);
+    event ScoreSubmitted(address player, uint256 score);
+    event RewardPaid(address winner, uint256 amount);
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    // Player pays DOGE to enter the shooting game
+    function playGame() external payable {
+        require(msg.value == entryFee, "Wrong DOGE fee");
+
+        gamesPlayed[msg.sender]++;
+
+        emit GameStarted(msg.sender, msg.value);
+    }
+
+    // Submit game score
+    function submitScore(uint256 score) external {
+        require(gamesPlayed[msg.sender] > 0, "Play first");
+
+        if (score > bestScore[msg.sender]) {
+            bestScore[msg.sender] = score;
+        }
+
+        if (score > highestScore) {
+            highestScore = score;
+            lastWinner = msg.sender;
+        }
+
+        emit ScoreSubmitted(msg.sender, score);
+    }
+
+    // Owner distributes DOGE rewards
+    function rewardWinner(uint256 amount) external {
+        require(msg.sender == owner, "Owner only");
+        require(amount <= address(this).balance, "Insufficient DOGE");
+
+        (bool success, ) = payable(lastWinner).call{value: amount}("");
+        require(success, "Transfer failed");
+
+        emit RewardPaid(lastWinner, amount);
+    }
+
+    function getPrizePool() external view returns (uint256) {
+        return address(this).balance;
+    }
+}
